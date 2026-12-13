@@ -1,0 +1,46 @@
+const encoder = new TextEncoder();
+async function hmac(keyBytes, message) {
+  const key = await crypto.subtle.importKey("raw", keyBytes, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return new Uint8Array(await crypto.subtle.sign("HMAC", key, encoder.encode(message)));
+}
+const toHex = bytes => [...bytes].map(b => b.toString(16).padStart(2, "0")).join("");
+function same(a, b) { if (a.length !== b.length) return false; let x = 0; for (let i = 0; i < a.length; i++) x |= a.charCodeAt(i) ^ b.charCodeAt(i); return x === 0; }
+export async function telegramUser(initData, token) {
+  if (!initData || !token) return null;
+  const p = new URLSearchParams(initData), hash = p.get("hash");
+  if (!hash) return null;
+  const check = [...p.entries()].filter(([k]) => k !== "hash").sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => k + "=" + v).join("\n");
+  const secret = await hmac(encoder.encode("WebAppData"), token);
+  if (!same(hash, toHex(await hmac(secret, check)))) return null;
+  const authDate = Number(p.get("auth_date")), now = Math.floor(Date.now() / 1000);
+  if (!Number.isFinite(authDate) || authDate > now + 60 || now - authDate > 86400) return null;
+  try { const user = JSON.parse(p.get("user") || "null"); if (!user || !Number.isSafeInteger(Number(user.id))) return null; return { user, startParam: p.get("start_param") || "" }; } catch { return null; }
+}
+export function json(data, status = 200) { return new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } }); }
+function newCode() { const b = crypto.getRandomValues(new Uint8Array(9)); return [...b].map(x => x.toString(36).padStart(2, "0")).join("").slice(0, 12); }
+export async function getPlayerAndReferrals(env, userId, startParam) {
+  const db = env.DB;
+  await db.prepare("INSERT OR IGNORE INTO players (telegram_id) VALUES (?)").bind(userId).run();
+  let row = await db.prepare("SELECT code FROM referral_codes WHERE inviter_id = ?").bind(userId).first();
+  if (!row) { await db.prepare("INSERT OR IGNORE INTO referral_codes (code, inviter_id) VALUES (?, ?)").bind(newCode(), userId).run(); row = await db.prepare("SELECT code FROM referral_codes WHERE inviter_id = ?").bind(userId).first(); }
+  const m = /^ref_([a-z0-9]{6,20})$/i.exec(startParam);
+  if (m) {
+    const inviter = await db.prepare("SELECT inviter_id FROM referral_codes WHERE code = ?").bind(m[1]).first();
+    if (inviter && String(inviter.inviter_id) !== userId) {
+      const inviterId = String(inviter.inviter_id), now = Date.now();
+      await db.batch([
+        db.prepare("INSERT OR IGNORE INTO referrals (invitee_id, inviter_id, created_at) VALUES (?, ?, ?)").bind(userId, inviterId, now),
+        db.prepare("INSERT OR IGNORE INTO rewards (id, telegram_id, amount, kind, created_at) SELECT 'invitee:' || ?, ?, 15000, 'invitee', ? WHERE EXISTS (SELECT 1 FROM referrals WHERE invitee_id = ? AND inviter_id = ?)").bind(userId, userId, now, userId, inviterId),
+        db.prepare("INSERT OR IGNORE INTO rewards (id, telegram_id, amount, kind, created_at) SELECT 'inviter:' || ?, ?, 30000, 'inviter', ? WHERE EXISTS (SELECT 1 FROM referrals WHERE invitee_id = ? AND inviter_id = ?)").bind(userId, inviterId, now, userId, inviterId)
+      ]);
+    }
+  }
+  const pending = await db.prepare("SELECT id, amount, kind FROM rewards WHERE telegram_id = ? AND claimed_at IS NULL ORDER BY created_at").bind(userId).all();
+  return { code: row.code, inviteUrl: "https://t.me/" + (env.BOT_USERNAME || "foodclickerbot") + "?startapp=ref_" + row.code, rewards: pending.results || [] };
+}
+export async function authorizedUser(request, env) {
+  let body; try { body = await request.json(); } catch { return { error: json({ error: "invalid_json" }, 400) }; }
+  const verified = await telegramUser(body.initData, env.BOT_TOKEN);
+  if (!verified) return { error: json({ error: "telegram_auth_required" }, 401) };
+  return { userId: String(verified.user.id), verified, body };
+}
