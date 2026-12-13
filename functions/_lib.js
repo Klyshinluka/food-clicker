@@ -17,6 +17,32 @@ export async function telegramUser(initData, token) {
   try { const user = JSON.parse(p.get("user") || "null"); if (!user || !Number.isSafeInteger(Number(user.id))) return null; return { user, startParam: p.get("start_param") || "" }; } catch { return null; }
 }
 export function json(data, status = 200) { return new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } }); }
+const APP_URL = "https://food-clicker.pages.dev";
+async function telegramApi(env, method, payload) {
+  const response = await fetch("https://api.telegram.org/bot" + env.BOT_TOKEN + "/" + method, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload || {}) });
+  const result = await response.json();
+  if (!response.ok || !result.ok) throw new Error("Telegram " + method + " failed");
+  return result.result;
+}
+export async function configureBot(env) {
+  const expectedUrl = APP_URL + "/telegram";
+  const current = await telegramApi(env, "getWebhookInfo");
+  let webhookReady = current.url === expectedUrl;
+  const webhookConflict = Boolean(current.url && !webhookReady);
+  if (!current.url) {
+    const secret = toHex(await crypto.subtle.digest("SHA-256", encoder.encode(env.BOT_TOKEN)));
+    await telegramApi(env, "setWebhook", { url: expectedUrl, secret_token: secret, allowed_updates: ["message"] });
+    webhookReady = true;
+  }
+  await telegramApi(env, "setChatMenuButton", { menu_button: { type: "web_app", text: "Играть", web_app: { url: APP_URL + "/" } } });
+  return { webhookReady, webhookConflict };
+}
+export async function validTelegramWebhook(request, token) {
+  if (!token) return false;
+  const received = request.headers.get("x-telegram-bot-api-secret-token") || "";
+  const expected = toHex(await crypto.subtle.digest("SHA-256", encoder.encode(token)));
+  return same(received, expected);
+}
 function newCode() { const b = crypto.getRandomValues(new Uint8Array(9)); return [...b].map(x => x.toString(36).padStart(2, "0")).join("").slice(0, 12); }
 export async function getPlayerAndReferrals(env, userId, startParam) {
   const db = env.DB;
@@ -36,7 +62,7 @@ export async function getPlayerAndReferrals(env, userId, startParam) {
     }
   }
   const pending = await db.prepare("SELECT id, amount, kind FROM rewards WHERE telegram_id = ? AND claimed_at IS NULL ORDER BY created_at").bind(userId).all();
-  return { code: row.code, inviteUrl: "https://t.me/" + (env.BOT_USERNAME || "foodclickerbot") + "?startapp=ref_" + row.code, rewards: pending.results || [] };
+  return { code: row.code, inviteUrl: "https://t.me/" + (env.BOT_USERNAME || "foodclickerbot") + "?start=ref_" + row.code, rewards: pending.results || [] };
 }
 export async function authorizedUser(request, env) {
   let body; try { body = await request.json(); } catch { return { error: json({ error: "invalid_json" }, 400) }; }
