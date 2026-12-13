@@ -85,7 +85,7 @@ document.getElementById("upgrade").addEventListener("click",()=>{
 if(coins<price){alert("Пока не хватает монет!");return}
 coins-=price;power++;price=Math.ceil(price*1.7);save();render();
 });
-setInterval(()=>{if(energy<maxEnergy){energy=Math.min(maxEnergy,energy+2);save();render()}},1000);
+setInterval(()=>{if(energy<maxEnergy){energy=Math.min(maxEnergy,energy+1);save();render()}},3000);
 render();
 </script>
 </body>
