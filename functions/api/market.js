@@ -1,31 +1,53 @@
 import { authorizedUser, json } from "../_lib.js";
-const EDITIONS = [
-  { serial: 1, key: "bronze", name: "Классическая бронза", rarity: "Обычный" },
-  { serial: 2, key: "bronze", name: "Классическая бронза", rarity: "Обычный" },
-  { serial: 3, key: "bronze", name: "Классическая бронза", rarity: "Обычный" },
-  { serial: 4, key: "bronze", name: "Классическая бронза", rarity: "Обычный" },
-  { serial: 5, key: "silver", name: "Серебряная посыпка", rarity: "Редкий" },
-  { serial: 6, key: "silver", name: "Серебряная посыпка", rarity: "Редкий" },
-  { serial: 7, key: "silver", name: "Серебряная посыпка", rarity: "Редкий" },
-  { serial: 8, key: "gold", name: "Золотая глазурь", rarity: "Эпический" },
-  { serial: 9, key: "gold", name: "Золотая глазурь", rarity: "Эпический" },
-  { serial: 10, key: "diamond", name: "Алмазная посыпка", rarity: "Легендарный" }
+const FOOD_TYPES = [
+  { key: "donut", name: "Пончик", models: ["Классический", "Клубничный", "Шоколадный", "Ванильный"] },
+  { key: "pizza", name: "Пицца", models: ["Маргарита", "Пепперони", "Четыре сыра", "Острая"] },
+  { key: "burger", name: "Бургер", models: ["Классический", "Чизбургер", "Двойной", "Острый"] },
+  { key: "cake", name: "Торт", models: ["Ягодный", "Шоколадный", "Медовый", "Фисташковый"] }
 ];
-const COST = 100000;
-async function ensureTables(db) {
-  await db.prepare("CREATE TABLE IF NOT EXISTS game_scores (telegram_id TEXT PRIMARY KEY, name TEXT NOT NULL, coins INTEGER NOT NULL DEFAULT 0, earned INTEGER NOT NULL DEFAULT 0, bakery_xp INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL)").run();
-  await db.prepare("CREATE TABLE IF NOT EXISTS donut_items (serial INTEGER PRIMARY KEY, model_key TEXT NOT NULL, model_name TEXT NOT NULL, rarity TEXT NOT NULL, owner_id TEXT, listed INTEGER NOT NULL DEFAULT 0, price INTEGER NOT NULL DEFAULT 0, created_at INTEGER)").run();
-  for (const item of EDITIONS) await db.prepare("INSERT OR IGNORE INTO donut_items (serial, model_key, model_name, rarity) VALUES (?, ?, ?, ?)").bind(item.serial, item.key, item.name, item.rarity).run();
+const RARITIES = [
+  { key: "bronze", name: "Бронзовая модель", rarity: "Обычный" },
+  { key: "silver", name: "Серебряная модель", rarity: "Редкий" },
+  { key: "gold", name: "Золотая модель", rarity: "Эпический" },
+  { key: "diamond", name: "Алмазная модель", rarity: "Легендарный" }
+];
+const TOTAL = 100, COST = 100000;
+function makeEdition(serial) {
+  const cycle = (serial - 1) % 10;
+  const rarity = RARITIES[cycle < 4 ? 0 : cycle < 7 ? 1 : cycle < 9 ? 2 : 3];
+  const food = FOOD_TYPES[(serial + Math.floor((serial - 1) / 10)) % FOOD_TYPES.length];
+  const model = food.models[(Math.floor((serial - 1) / 10) + serial) % food.models.length];
+  return { serial, food_type: food.key, model_key: rarity.key, model_name: food.name + " «" + model + "» · " + rarity.name, rarity: rarity.rarity };
 }
 function displayName(user) { return user.username ? "@" + String(user.username).slice(0, 32) : String(user.first_name || "Игрок").slice(0, 40); }
+async function ensureTables(db) {
+  await db.prepare("CREATE TABLE IF NOT EXISTS game_scores (telegram_id TEXT PRIMARY KEY, name TEXT NOT NULL, coins INTEGER NOT NULL DEFAULT 0, earned INTEGER NOT NULL DEFAULT 0, bakery_xp INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL)").run();
+  await db.prepare("CREATE TABLE IF NOT EXISTS donut_items (serial INTEGER PRIMARY KEY, model_key TEXT NOT NULL, model_name TEXT NOT NULL, rarity TEXT NOT NULL, food_type TEXT NOT NULL DEFAULT 'donut', owner_id TEXT, listed INTEGER NOT NULL DEFAULT 0, price INTEGER NOT NULL DEFAULT 0, created_at INTEGER)").run();
+  const columns = await db.prepare("PRAGMA table_info(donut_items)").all();
+  if (!(columns.results || []).some((column) => column.name === "food_type")) {
+    await db.prepare("ALTER TABLE donut_items ADD COLUMN food_type TEXT NOT NULL DEFAULT 'donut'").run();
+  }
+  const existing = await db.prepare("SELECT MAX(serial) AS last_serial FROM donut_items").first();
+  let lastSerial = Number(existing?.last_serial || 0);
+  for (let serial = lastSerial + 1; serial <= TOTAL; serial++) {
+    const item = makeEdition(serial);
+    await db.prepare("INSERT OR IGNORE INTO donut_items (serial, model_key, model_name, rarity, food_type) VALUES (?, ?, ?, ?, ?)").bind(item.serial, item.model_key, item.model_name, item.rarity, item.food_type).run();
+  }
+  // Convert only unsold legacy stock; owned items stay exactly as they are.
+  for (let serial = 1; serial <= Math.min(10, TOTAL); serial++) {
+    const item = makeEdition(serial);
+    await db.prepare("UPDATE donut_items SET food_type = ?, model_key = ?, model_name = ?, rarity = ? WHERE serial = ? AND owner_id IS NULL AND model_name NOT LIKE '% · %'").bind(item.food_type, item.model_key, item.model_name, item.rarity, serial).run();
+  }
+}
 async function state(db, id) {
-  const [balance, mine, listings, supply] = await Promise.all([
+  const [balance, mine, listings, supply, total] = await Promise.all([
     db.prepare("SELECT coins FROM game_scores WHERE telegram_id = ?").bind(id).first(),
-    db.prepare("SELECT serial, model_key, model_name, rarity, listed, price FROM donut_items WHERE owner_id = ? ORDER BY serial").bind(id).all(),
-    db.prepare("SELECT d.serial, d.model_key, d.model_name, d.rarity, d.price, s.name AS seller_name FROM donut_items d JOIN game_scores s ON s.telegram_id = d.owner_id WHERE d.listed = 1 AND d.owner_id != ? ORDER BY d.price ASC, d.serial ASC LIMIT 50").bind(id).all(),
-    db.prepare("SELECT COUNT(*) AS remaining FROM donut_items WHERE owner_id IS NULL").first()
+    db.prepare("SELECT serial, food_type, model_key, model_name, rarity, listed, price FROM donut_items WHERE owner_id = ? ORDER BY serial").bind(id).all(),
+    db.prepare("SELECT d.serial, d.food_type, d.model_key, d.model_name, d.rarity, d.price, s.name AS seller_name FROM donut_items d JOIN game_scores s ON s.telegram_id = d.owner_id WHERE d.listed = 1 AND d.owner_id != ? ORDER BY d.price ASC, d.serial ASC LIMIT 50").bind(id).all(),
+    db.prepare("SELECT COUNT(*) AS remaining FROM donut_items WHERE owner_id IS NULL").first(),
+    db.prepare("SELECT COUNT(*) AS total FROM donut_items").first()
   ]);
-  return { balance: Number(balance?.coins || 0), mine: mine.results || [], listings: listings.results || [], remaining: Number(supply?.remaining || 0) };
+  return { balance: Number(balance?.coins || 0), mine: mine.results || [], listings: listings.results || [], remaining: Number(supply?.remaining || 0), total: Number(total?.total || TOTAL) };
 }
 export async function onRequestPost({ request, env }) {
   if (!env.DB) return json({ error: "database_not_configured" }, 503);
@@ -39,7 +61,7 @@ export async function onRequestPost({ request, env }) {
     await db.prepare("INSERT OR IGNORE INTO game_scores (telegram_id, name, coins, earned, bakery_xp, updated_at) VALUES (?, ?, 0, 0, 0, ?)").bind(id, displayName(user), Date.now()).run();
     if (action === "state") return json(await state(db, id));
     if (action === "mint") {
-      const slot = await db.prepare("SELECT serial, model_key, model_name, rarity FROM donut_items WHERE owner_id IS NULL ORDER BY RANDOM() LIMIT 1").first();
+      const slot = await db.prepare("SELECT serial, food_type, model_key, model_name, rarity FROM donut_items WHERE owner_id IS NULL ORDER BY RANDOM() LIMIT 1").first();
       if (!slot) return json({ error: "edition_sold_out" }, 409);
       const reserved = await db.prepare("UPDATE donut_items SET owner_id = ?, created_at = ? WHERE serial = ? AND owner_id IS NULL").bind(id, Date.now(), slot.serial).run();
       if (!reserved.meta?.changes) return json({ error: "edition_sold_out" }, 409);
@@ -48,7 +70,7 @@ export async function onRequestPost({ request, env }) {
         await db.prepare("UPDATE donut_items SET owner_id = NULL, created_at = NULL WHERE serial = ? AND owner_id = ?").bind(slot.serial, id).run();
         return json({ error: "not_enough_coins" }, 409);
       }
-      return json({ ...(await state(db, id)), item: slot, model_name: slot.model_name, serial: slot.serial });
+      return json({ ...(await state(db, id)), item: slot, food_type: slot.food_type, model_name: slot.model_name, serial: slot.serial });
     }
     if (action === "list") {
       const serial = Number(auth.body.serial), price = Number(auth.body.price);
