@@ -1,3 +1,14 @@
+export async function onRequestGet({ env }) {
+  if (!env.DB) return json({ error: "database_not_configured" }, 503);
+  try {
+    await env.DB.prepare("CREATE TABLE IF NOT EXISTS game_scores (telegram_id TEXT PRIMARY KEY, name TEXT NOT NULL, coins INTEGER NOT NULL DEFAULT 0, earned INTEGER NOT NULL DEFAULT 0, bakery_xp INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL)").run();
+    const result = await env.DB.prepare("SELECT name, coins, bakery_xp FROM game_scores ORDER BY coins DESC, bakery_xp DESC, updated_at ASC LIMIT 50").all();
+    return json({ players: result.results || [] });
+  } catch (error) {
+    console.error("Leaderboard unavailable", error);
+    return json({ error: "leaderboard_unavailable" }, 503);
+  }
+}
 import { authorizedUser, json } from "../_lib.js";
 export async function onRequestPost({ request, env }) {
   if (!env.BOT_TOKEN) return json({ error: "bot_not_configured" }, 503);
@@ -20,4 +31,5 @@ export async function onRequestPost({ request, env }) {
     return json({ error: "leaderboard_unavailable" }, 503);
   }
 }
+
 
