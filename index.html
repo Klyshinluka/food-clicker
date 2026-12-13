@@ -1,92 +1,19 @@
 <!doctype html>
 <html lang="ru">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Food Clicker</title>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#fffaf3"><title>Food Clicker</title>
 <style>
-*{box-sizing:border-box}body{margin:0;min-height:100vh;background:linear-gradient(160deg,#20142f,#111827);color:#fff;font-family:Arial,sans-serif}
-main{max-width:480px;margin:auto;padding:24px 18px 36px}
-header{display:flex;justify-content:space-between;align-items:center;color:#ffd166;font-weight:bold;font-size:22px}
-.badge{font-size:13px;background:#ffffff18;padding:9px 12px;border-radius:20px}
-h1{text-align:center;margin:34px 0 6px;font-size:30px}
-.sub{text-align:center;color:#b9b6c8;margin:0 0 24px}
-.stats{display:flex;gap:12px}
-.card{flex:1;background:#ffffff12;border:1px solid #ffffff20;border-radius:18px;padding:15px;text-align:center}
-.label{font-size:13px;color:#c5c1d2}.value{font-size:24px;font-weight:bold;margin-top:8px;color:#ffd166}
-.food-wrap{display:grid;place-items:center;margin:25px auto 18px;height:220px}
-.food{border:0;background:transparent;font-size:150px;line-height:1;cursor:pointer;filter:drop-shadow(0 12px 20px #0008);transition:transform .08s}
-.food:active{transform:scale(.9)}
-.energy-top{display:flex;justify-content:space-between;color:#ddd;font-size:14px;margin:12px 2px 8px}
-.bar{height:13px;background:#ffffff25;border-radius:20px;overflow:hidden}
-.fill{height:100%;width:100%;background:linear-gradient(90deg,#ff9f43,#ffd166);transition:width .2s}
-button.action{width:100%;border:0;border-radius:15px;padding:15px;font-size:17px;font-weight:bold;color:#25172e;background:#ffd166;margin-top:16px}
-h2{font-size:20px;margin:28px 0 12px}
-.upgrade{width:100%;display:flex;align-items:center;justify-content:space-between;text-align:left;background:#ffffff12;border:1px solid #ffffff20;border-radius:16px;color:white;padding:15px;margin:9px 0}
-.upgrade strong{display:block;font-size:16px}.upgrade small{display:block;color:#bbb;margin-top:5px}
-.price{color:#ffd166;font-weight:bold;white-space:nowrap;margin-left:8px}
-.note{text-align:center;color:#aaa;font-size:12px;margin-top:18px}
-body {background:#fff;color:#222}
-header {color:#b86b2b}
-.badge,.card,.upgrade {background:#f6f6f6;border-color:#e5e5e5}
-.sub,.label,.note,.upgrade small {color:#777}
-.value,.price {color:#d97706}
-.food-wrap {height:320px}
-.food {
-  width:280px;height:280px;border-radius:50%;
-  background:radial-gradient(circle at 35% 30%,#fff8cc 0 8%,#ffbd4a 9% 62%,#e88722 63%);
-  border:12px solid #f5a623;
-  box-shadow:0 12px 0 #c96b1a,0 20px 35px #0002;
-  font-size:145px;display:grid;place-items:center
-}
-.food:active {transform:scale(.94)}
-button.action {background:#ffcf66;color:#362515}</style>
-</head>
-<body>
-<main>
-<header><span>🍔 FOOD CLICKER</span><span class="badge">Уровень <b id="level">1</b></span></header>
-<h1>Собирай вкусняшки!</h1>
-<p class="sub">Нажимай на пончик и улучшай свой тап</p>
-<section class="stats">
-<div class="card"><div class="label">МОНЕТЫ</div><div class="value" id="coins">0</div></div>
-<div class="card"><div class="label">ЗА ТАП</div><div class="value" id="power">1</div></div>
-</section>
-<div class="food-wrap"><button class="food" id="food" aria-label="Нажать на пончик">🍩</button></div>
-<div class="energy-top"><span>⚡ Энергия</span><span id="energyText">1000 / 1000</span></div>
-<div class="bar"><div class="fill" id="energyFill"></div></div>
-<button class="action" id="tapButton">Нажми на пончик!</button>
-<h2>Улучшения</h2>
-<button class="upgrade" id="upgrade">
-<span><strong>🍯 Сладкая глазурь</strong><small>Увеличивает монеты за тап</small></span>
-<span class="price">Цена: <b id="price">50</b> 🪙</span>
-</button>
-<p class="note">Игра сохраняется на этом устройстве</p>
-</main>
-<script>
-const saved=JSON.parse(localStorage.getItem("foodClicker")||"{}");
-let coins=saved.coins||0,power=saved.power||1,energy=saved.energy??1000,price=saved.price||50;
-const maxEnergy=1000;
-function save(){localStorage.setItem("foodClicker",JSON.stringify({coins,power,energy,price}))}
-function render(){
-document.getElementById("coins").textContent=Math.floor(coins);
-document.getElementById("power").textContent=power;
-document.getElementById("level").textContent=Math.floor((power-1)/2)+1;
-document.getElementById("energyText").textContent=Math.floor(energy)+" / "+maxEnergy;
-document.getElementById("energyFill").style.width=(energy/maxEnergy*100)+"%";
-document.getElementById("price").textContent=price;
-}
-function tap(){
-if(energy<1)return;
-coins+=power;energy=Math.max(0,energy-1);save();render();
-}
-document.getElementById("food").addEventListener("click",tap);
-document.getElementById("tapButton").addEventListener("click",tap);
-document.getElementById("upgrade").addEventListener("click",()=>{
-if(coins<price){alert("Пока не хватает монет!");return}
-coins-=price;power++;price=Math.ceil(price*1.7);save();render();
-});
-setInterval(()=>{if(energy<maxEnergy){energy=Math.min(maxEnergy,energy+1);save();render()}},3000);
-render();
-</script>
-</body>
-</html>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% 10%,#fff 0,#fffaf3 55%,#f7efe5 100%);color:#32251e;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;min-height:100vh}main{max-width:520px;margin:auto;padding:18px 18px 36px}.top{display:flex;align-items:center;justify-content:space-between}.brand{font-weight:900;letter-spacing:.04em;color:#a94c25;font-size:17px}.avatar{border-radius:50%;background:#ffe5c7;width:42px;height:42px;display:grid;place-items:center;font-size:23px}.level{font-size:12px;color:#946d55;background:#fff;border:1px solid #f1e4d7;border-radius:20px;padding:8px 12px;margin-top:18px}h1{font-size:28px;margin:12px 0 4px;letter-spacing:-.03em}.hint{color:#987c69;margin:0 0 22px;font-size:14px}.balance{background:linear-gradient(135deg,#fff,#fff5e8);border:1px solid #f1dfca;border-radius:22px;padding:17px;display:flex;align-items:center;justify-content:space-between;box-shadow:0 8px 24px #8b5e3b0d}.coin{width:50px;height:50px;border-radius:50%;display:grid;place-items:center;color:#8e4a0b;font-size:22px;font-weight:900;background:radial-gradient(circle at 32% 26%,#fff4a8 0 9%,#f9d65e 10% 40%,#df9f20 42% 66%,#b86a11 69% 72%,#f7c74d 76%);border:2px solid #e8ad35;box-shadow:inset 0 0 0 3px #ffe58b, inset 0 -4px 5px #a95a18aa,0 3px 4px #b86a2244;text-shadow:0 1px #fff8}.balance strong{display:block;font-size:27px;font-variant-numeric:tabular-nums}.balance small{color:#9a7f69}.money{display:flex;align-items:center;gap:12px}.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}.stat{background:#fff;border:1px solid #f0e5da;border-radius:17px;padding:12px 14px}.stat small{color:#a18a77;font-size:11px;letter-spacing:.06em}.stat b{display:block;margin-top:4px;font-size:18px}.stage{position:relative;display:grid;place-items:center;min-height:310px;margin:12px 0}.glow{position:absolute;width:270px;height:270px;border-radius:50%;background:radial-gradient(circle,#ffe8c8 0,#fff3e5 48%,#fffaf3 72%);box-shadow:0 0 0 1px #f7e5d1,0 16px 40px #d7965d20}.food{position:relative;border:0;background:transparent;cursor:pointer;padding:0;filter:drop-shadow(0 15px 11px #8f4e3340);transition:transform .1s}.food:active{transform:scale(.94)}.food svg{width:245px;height:245px;overflow:visible}.float{position:absolute;color:#a85c24;font-weight:900;font-size:22px;pointer-events:none;animation:up .75s ease-out forwards}@keyframes up{to{transform:translateY(-85px);opacity:0}}.energy{margin:2px 2px 0;display:flex;justify-content:space-between;color:#8c725e;font-size:13px}.bar{height:12px;margin-top:8px;border-radius:20px;background:#eadfd4;overflow:hidden}.fill{height:100%;width:100%;background:linear-gradient(90deg,#ff9e54,#f3c74e);border-radius:20px;transition:width .2s}.section-head{display:flex;justify-content:space-between;align-items:center;margin:26px 0 12px}.section-head h2{margin:0;font-size:20px}.section-head span{font-size:12px;color:#a18975}.upgrade{width:100%;border:1px solid #f0e3d6;background:#fff;border-radius:17px;padding:14px 13px;display:flex;align-items:center;text-align:left;gap:12px;color:inherit;margin:9px 0;box-shadow:0 4px 12px #825b3a08}.ico{width:44px;height:44px;flex:none;border-radius:14px;background:#fff2e4;display:grid;place-items:center;font-size:22px}.info{flex:1;min-width:0}.info b{display:block;font-size:14px}.info small{display:block;color:#a08a78;font-size:11px;margin-top:4px}.cost{white-space:nowrap;color:#a45a22;font-weight:800;font-size:13px}.tabs{display:flex;gap:8px;margin:23px 0 0}.tab{flex:1;border:1px solid #f0e3d6;background:#fff;color:#987b64;border-radius:14px;padding:12px 4px;font-weight:700}.tab.active{background:#a94c25;color:#fff;border-color:#a94c25}.hidden{display:none}.empty{text-align:center;color:#a18a77;background:#fff;border:1px solid #f0e3d6;border-radius:16px;padding:20px;font-size:13px}
+</style></head><body><main>
+<div class="top"><div class="brand">🍴 FOOD CLICKER</div><div class="avatar">👨‍🍳</div></div>
+<div class="level">УРОВЕНЬ <b id="level">1</b> · <span id="rank">Новичок</span></div><h1>Пончиковая империя</h1><p class="hint">Кликай, зарабатывай и развивай свою пекарню</p>
+<div class="balance"><div class="money"><div class="coin">₣</div><div><strong id="coins">0</strong><small>золотых монет</small></div></div><div style="text-align:right;color:#9a7f69;font-size:12px">Доход<br><b id="income" style="font-size:17px;color:#32251e">0</b> / сек</div></div>
+<div class="stats"><div class="stat"><small>ЗА НАЖАТИЕ</small><b>🪙 <span id="power">1</span></b></div><div class="stat"><small>ЭНЕРГИЯ</small><b>⚡ <span id="energyText">1000 / 1000</span></b></div></div>
+<div class="stage" id="stage"><div class="glow"></div><button class="food" id="food" aria-label="Нажать на пончик"><svg viewBox="0 0 240 240" role="img" aria-label="Пончик"><defs><radialGradient id="dough" cx="35%" cy="28%"><stop stop-color="#ffe3a0"/><stop offset=".58" stop-color="#e8a34c"/><stop offset="1" stop-color="#a95022"/></radialGradient><linearGradient id="icing" x2=".8" y2="1"><stop stop-color="#ffb7c9"/><stop offset=".5" stop-color="#f06c91"/><stop offset="1" stop-color="#c83e69"/></linearGradient><filter id="shadow"><feGaussianBlur stdDeviation="1.5"/></filter></defs><ellipse cx="120" cy="128" rx="99" ry="88" fill="#8f4822" opacity=".26" filter="url(#shadow)"/><path fill="url(#dough)" d="M120 18C65 18 20 57 20 111c0 53 44 99 100 99s100-44 100-98-44-94-100-94zm0 68c17 0 30 12 30 27s-13 28-30 28-30-13-30-28 13-27 30-27z"/><path fill="url(#icing)" d="M120 25c-49 0-88 34-88 79 0 5 1 11 2 16 11 4 17-3 19-11 2-9 10-10 14-1 6 13 19 9 21-1 3-13 14-12 17-2 4 13 17 13 21 1 4-13 17-12 20 0 3 10 16 12 21 1 5-11 14-9 16 2 2 9 7 13 15 10 1-5 2-10 2-16 0-44-37-78-80-78zm0 61c-18 0-33 14-33 31 0 18 15 32 33 32s33-14 33-32c0-17-15-31-33-31z"/><g fill="#fff1a8"><ellipse cx="72" cy="61" rx="4" ry="2.3" transform="rotate(-35 72 61)"/><ellipse cx="101" cy="47" rx="4" ry="2.3" transform="rotate(28 101 47)"/><ellipse cx="153" cy="55" rx="4" ry="2.3" transform="rotate(-25 153 55)"/><ellipse cx="181" cy="82" rx="4" ry="2.3" transform="rotate(35 181 82)"/><ellipse cx="55" cy="103" rx="4" ry="2.3" transform="rotate(20 55 103)"/><ellipse cx="165" cy="119" rx="4" ry="2.3" transform="rotate(-30 165 119)"/></g><g fill="#8bdfb0"><ellipse cx="85" cy="80" rx="4" ry="2" transform="rotate(35 85 80)"/><ellipse cx="141" cy="40" rx="4" ry="2"/><ellipse cx="191" cy="108" rx="4" ry="2" transform="rotate(45 191 108)"/></g><ellipse cx="93" cy="54" rx="21" ry="8" fill="#fff" opacity=".22" transform="rotate(-25 93 54)"/></svg></button></div>
+<div class="energy"><span>⚡ Запас энергии</span><span id="energyLabel">1000 / 1000</span></div><div class="bar"><div class="fill" id="energyFill"></div></div>
+<div class="tabs"><button class="tab active" data-tab="upgrades">Улучшения</button><button class="tab" data-tab="tasks">Задания</button></div>
+<section id="upgrades"><div class="section-head"><h2>Твоя пекарня</h2><span>Покупай за монеты</span></div><div id="upgradeList"></div></section><section id="tasks" class="hidden"><div class="section-head"><h2>Задания</h2><span>Награды</span></div><div class="empty">Нажми на пончик 100 раз и заработай первые монеты!<br><b id="taskProgress">0 / 100</b></div></section>
+</main><script>
+const KEY='foodClickerV2',maxEnergy=1000;let s;try{s=JSON.parse(localStorage.getItem(KEY)||'{}')}catch{s={}};let coins=s.coins||0,power=s.power||1,energy=s.energy??maxEnergy,rate=s.rate||0,taps=s.taps||0,regen=s.regen||3000;const defs=[{id:'power',icon:'👆',title:'Сильный клик',desc:'+1 монета за нажатие',cost:50},{id:'income',icon:'🍩',title:'Помощник-пекарь',desc:'+1 монета каждую секунду',cost:120},{id:'regen',icon:'⚡',title:'Быстрое восстановление',desc:'Энергия восстанавливается быстрее',cost:180}];function save(){localStorage.setItem(KEY,JSON.stringify({coins,power,energy,rate,taps,regen}))}function fmt(n){return Math.floor(n).toLocaleString('ru-RU')}function draw(){document.getElementById('coins').textContent=fmt(coins);document.getElementById('power').textContent=power;document.getElementById('income').textContent=fmt(rate);document.getElementById('level').textContent=Math.floor((power-1)/5)+1;document.getElementById('rank').textContent=power<5?'Новичок':power<12?'Кондитер':'Шеф-повар';document.getElementById('energyText').textContent=fmt(energy)+' / '+maxEnergy;document.getElementById('energyLabel').textContent=fmt(energy)+' / '+maxEnergy;document.getElementById('energyFill').style.width=(energy/maxEnergy*100)+'%';document.getElementById('taskProgress').textContent=Math.min(taps,100)+' / 100';document.getElementById('upgradeList').innerHTML=defs.map(d=>`<button class="upgrade" data-id="${d.id}"><span class="ico">${d.icon}</span><span class="info"><b>${d.title}</b><small>${d.desc}</small></span><span class="cost">${fmt(d.cost)} 🪙</span></button>`).join('');document.querySelectorAll('.upgrade').forEach(b=>b.onclick=()=>buy(b.dataset.id))}function tap(e){if(energy<1)return;coins+=power;energy=Math.max(0,energy-1);taps++;const r=e.currentTarget.getBoundingClientRect(),f=document.createElement('span');f.className='float';f.textContent='+'+power;f.style.left=(r.left+r.width/2-20)+'px';f.style.top=(r.top+40)+'px';document.body.appendChild(f);setTimeout(()=>f.remove(),800);save();draw()}function buy(id){let d=defs.find(x=>x.id===id);if(coins<d.cost)return;coins-=d.cost;if(id==='power'){power++;d.cost=Math.ceil(d.cost*1.65)}if(id==='income'){rate++;d.cost=Math.ceil(d.cost*1.7)}if(id==='regen'){regen=Math.max(600,regen-400);d.desc=`Восстановление: 1 энергия за ${regen/1000} сек`;d.cost=Math.ceil(d.cost*1.8)}save();draw()}document.getElementById('food').onclick=tap;document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b));document.getElementById('upgrades').classList.toggle('hidden',b.dataset.tab!=='upgrades');document.getElementById('tasks').classList.toggle('hidden',b.dataset.tab!=='tasks')});let last=Date.now();setInterval(()=>{let now=Date.now(),dt=Math.min((now-last)/1000,10);last=now;if(energy<maxEnergy)energy=Math.min(maxEnergy,energy+dt*1000/regen);if(rate)coins+=rate*dt;save();draw()},1000);draw();
+</script></body></html>
