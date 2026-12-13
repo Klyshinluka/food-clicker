@@ -29,7 +29,7 @@ export async function configureBot(env) {
   const current = await telegramApi(env, "getWebhookInfo");
   let webhookReady = current.url === expectedUrl;
   const webhookConflict = Boolean(current.url && !webhookReady);
-  if (!current.url) {
+  if (!webhookReady) {
     const secret = toHex(await crypto.subtle.digest("SHA-256", encoder.encode(env.BOT_TOKEN)));
     await telegramApi(env, "setWebhook", { url: expectedUrl, secret_token: secret, allowed_updates: ["message"] });
     webhookReady = true;
