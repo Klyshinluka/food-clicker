@@ -28,14 +28,14 @@ export async function configureBot(env) {
   const expectedUrl = APP_URL + "/telegram";
   const current = await telegramApi(env, "getWebhookInfo");
   let webhookReady = current.url === expectedUrl;
-  const webhookConflict = Boolean(current.url && !webhookReady);
+  const webhookReplaced = Boolean(current.url && !webhookReady);
   if (!webhookReady) {
     const secret = toHex(await crypto.subtle.digest("SHA-256", encoder.encode(env.BOT_TOKEN)));
     await telegramApi(env, "setWebhook", { url: expectedUrl, secret_token: secret, allowed_updates: ["message"] });
     webhookReady = true;
   }
   await telegramApi(env, "setChatMenuButton", { menu_button: { type: "web_app", text: "Играть", web_app: { url: APP_URL + "/" } } });
-  return { webhookReady, webhookConflict };
+  return { webhookReady, webhookReplaced, webhookConflict: false };
 }
 export async function validTelegramWebhook(request, token) {
   if (!token) return false;
