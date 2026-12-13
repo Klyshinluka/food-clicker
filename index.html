@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Food Clicker</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:linear-gradient(160deg,#20142f,#111827);color:#fff;font-family:Arial,sans-serif}
+main{max-width:480px;margin:auto;padding:24px 18px 36px}
+header{display:flex;justify-content:space-between;align-items:center;color:#ffd166;font-weight:bold;font-size:22px}
+.badge{font-size:13px;background:#ffffff18;padding:9px 12px;border-radius:20px}
+h1{text-align:center;margin:34px 0 6px;font-size:30px}
+.sub{text-align:center;color:#b9b6c8;margin:0 0 24px}
+.stats{display:flex;gap:12px}
+.card{flex:1;background:#ffffff12;border:1px solid #ffffff20;border-radius:18px;padding:15px;text-align:center}
+.label{font-size:13px;color:#c5c1d2}.value{font-size:24px;font-weight:bold;margin-top:8px;color:#ffd166}
+.food-wrap{display:grid;place-items:center;margin:25px auto 18px;height:220px}
+.food{border:0;background:transparent;font-size:150px;line-height:1;cursor:pointer;filter:drop-shadow(0 12px 20px #0008);transition:transform .08s}
+.food:active{transform:scale(.9)}
+.energy-top{display:flex;justify-content:space-between;color:#ddd;font-size:14px;margin:12px 2px 8px}
+.bar{height:13px;background:#ffffff25;border-radius:20px;overflow:hidden}
+.fill{height:100%;width:100%;background:linear-gradient(90deg,#ff9f43,#ffd166);transition:width .2s}
+button.action{width:100%;border:0;border-radius:15px;padding:15px;font-size:17px;font-weight:bold;color:#25172e;background:#ffd166;margin-top:16px}
+h2{font-size:20px;margin:28px 0 12px}
+.upgrade{width:100%;display:flex;align-items:center;justify-content:space-between;text-align:left;background:#ffffff12;border:1px solid #ffffff20;border-radius:16px;color:white;padding:15px;margin:9px 0}
+.upgrade strong{display:block;font-size:16px}.upgrade small{display:block;color:#bbb;margin-top:5px}
+.price{color:#ffd166;font-weight:bold;white-space:nowrap;margin-left:8px}
+.note{text-align:center;color:#aaa;font-size:12px;margin-top:18px}
+</style>
+</head>
+<body>
+<main>
+<header><span>🍔 FOOD CLICKER</span><span class="badge">Уровень <b id="level">1</b></span></header>
+<h1>Собирай вкусняшки!</h1>
+<p class="sub">Нажимай на пончик и улучшай свой тап</p>
+<section class="stats">
+<div class="card"><div class="label">МОНЕТЫ</div><div class="value" id="coins">0</div></div>
+<div class="card"><div class="label">ЗА ТАП</div><div class="value" id="power">1</div></div>
+</section>
+<div class="food-wrap"><button class="food" id="food" aria-label="Нажать на пончик">🍩</button></div>
+<div class="energy-top"><span>⚡ Энергия</span><span id="energyText">1000 / 1000</span></div>
+<div class="bar"><div class="fill" id="energyFill"></div></div>
+<button class="action" id="tapButton">Нажми на пончик!</button>
+<h2>Улучшения</h2>
+<button class="upgrade" id="upgrade">
+<span><strong>🍯 Сладкая глазурь</strong><small>Увеличивает монеты за тап</small></span>
+<span class="price">Цена: <b id="price">50</b> 🪙</span>
+</button>
+<p class="note">Игра сохраняется на этом устройстве</p>
+</main>
+<script>
+const saved=JSON.parse(localStorage.getItem("foodClicker")||"{}");
+let coins=saved.coins||0,power=saved.power||1,energy=saved.energy??1000,price=saved.price||50;
+const maxEnergy=1000;
+function save(){localStorage.setItem("foodClicker",JSON.stringify({coins,power,energy,price}))}
+function render(){
+document.getElementById("coins").textContent=Math.floor(coins);
+document.getElementById("power").textContent=power;
+document.getElementById("level").textContent=Math.floor((power-1)/2)+1;
+document.getElementById("energyText").textContent=Math.floor(energy)+" / "+maxEnergy;
+document.getElementById("energyFill").style.width=(energy/maxEnergy*100)+"%";
+document.getElementById("price").textContent=price;
+}
+function tap(){
+if(energy<1)return;
+coins+=power;energy=Math.max(0,energy-1);save();render();
+}
+document.getElementById("food").addEventListener("click",tap);
+document.getElementById("tapButton").addEventListener("click",tap);
+document.getElementById("upgrade").addEventListener("click",()=>{
+if(coins<price){alert("Пока не хватает монет!");return}
+coins-=price;power++;price=Math.ceil(price*1.7);save();render();
+});
+setInterval(()=>{if(energy<maxEnergy){energy=Math.min(maxEnergy,energy+2);save();render()}},1000);
+render();
+</script>
+</body>
+</html>
