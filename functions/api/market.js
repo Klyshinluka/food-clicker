@@ -1,42 +1,37 @@
 import { authorizedUser, json } from "../_lib.js";
-const FOOD_TYPES = [
-  { key: "donut", name: "Пончик", models: ["Классический", "Клубничный", "Шоколадный", "Ванильный"] },
-  { key: "pizza", name: "Пицца", models: ["Маргарита", "Пепперони", "Четыре сыра", "Острая"] },
-  { key: "burger", name: "Бургер", models: ["Классический", "Чизбургер", "Двойной", "Острый"] },
-  { key: "cake", name: "Торт", models: ["Ягодный", "Шоколадный", "Медовый", "Фисташковый"] }
-];
+const FOOD_TYPES = [{ key: "donut", name: "Пончик", models: ["Классический", "Клубничный", "Шоколадный", "Ванильный", "Карамельный"] }];
 const RARITIES = [
-  { key: "bronze", name: "Бронзовая модель", rarity: "Обычный" },
-  { key: "silver", name: "Серебряная модель", rarity: "Редкий" },
-  { key: "gold", name: "Золотая модель", rarity: "Эпический" },
-  { key: "diamond", name: "Алмазная модель", rarity: "Легендарный" }
+  { key: "bronze", name: "Бронзовый", rarity: "Обычный", chance: 50, botPrice: 3000 },
+  { key: "silver", name: "Серебряный", rarity: "Редкий", chance: 30, botPrice: 7500 },
+  { key: "gold", name: "Золотой", rarity: "Эпический", chance: 15, botPrice: 20000 },
+  { key: "diamond", name: "Алмазный", rarity: "Легендарный", chance: 5, botPrice: 100000 }
 ];
-const TOTAL = 100, COST = 100000;
+const TOTAL = 100, COST = 10000;
 function makeEdition(serial) {
-  const cycle = (serial - 1) % 10;
-  const rarity = RARITIES[cycle < 4 ? 0 : cycle < 7 ? 1 : cycle < 9 ? 2 : 3];
-  const food = FOOD_TYPES[(serial + Math.floor((serial - 1) / 10)) % FOOD_TYPES.length];
-  const model = food.models[(Math.floor((serial - 1) / 10) + serial) % food.models.length];
-  return { serial, food_type: food.key, model_key: rarity.key, model_name: food.name + " «" + model + "» · " + rarity.name, rarity: rarity.rarity };
+  const cycle = (serial - 1) % 20;
+  const rarity = RARITIES[cycle < 10 ? 0 : cycle < 16 ? 1 : cycle < 19 ? 2 : 3];
+  const food = FOOD_TYPES[0];
+  const model = food.models[(serial - 1) % food.models.length];
+  return { serial, food_type: food.key, model_key: rarity.key, model_name: model + " · " + rarity.name, rarity: rarity.rarity };
 }
+function botPrice(key) { return RARITIES.find((r) => r.key === key)?.botPrice || 1000; }
 function displayName(user) { return user.username ? "@" + String(user.username).slice(0, 32) : String(user.first_name || "Игрок").slice(0, 40); }
 async function ensureTables(db) {
   await db.prepare("CREATE TABLE IF NOT EXISTS game_scores (telegram_id TEXT PRIMARY KEY, name TEXT NOT NULL, coins INTEGER NOT NULL DEFAULT 0, earned INTEGER NOT NULL DEFAULT 0, bakery_xp INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL)").run();
   await db.prepare("CREATE TABLE IF NOT EXISTS donut_items (serial INTEGER PRIMARY KEY, model_key TEXT NOT NULL, model_name TEXT NOT NULL, rarity TEXT NOT NULL, food_type TEXT NOT NULL DEFAULT 'donut', owner_id TEXT, listed INTEGER NOT NULL DEFAULT 0, price INTEGER NOT NULL DEFAULT 0, created_at INTEGER)").run();
   const columns = await db.prepare("PRAGMA table_info(donut_items)").all();
-  if (!(columns.results || []).some((column) => column.name === "food_type")) {
-    await db.prepare("ALTER TABLE donut_items ADD COLUMN food_type TEXT NOT NULL DEFAULT 'donut'").run();
-  }
+  if (!(columns.results || []).some((column) => column.name === "food_type")) await db.prepare("ALTER TABLE donut_items ADD COLUMN food_type TEXT NOT NULL DEFAULT 'donut'").run();
   const existing = await db.prepare("SELECT MAX(serial) AS last_serial FROM donut_items").first();
-  let lastSerial = Number(existing?.last_serial || 0);
-  for (let serial = lastSerial + 1; serial <= TOTAL; serial++) {
+  for (let serial = Number(existing?.last_serial || 0) + 1; serial <= TOTAL; serial++) {
     const item = makeEdition(serial);
-    await db.prepare("INSERT OR IGNORE INTO donut_items (serial, model_key, model_name, rarity, food_type) VALUES (?, ?, ?, ?, ?)").bind(item.serial, item.model_key, item.model_name, item.rarity, item.food_type).run();
+    await db.prepare("INSERT OR IGNORE INTO donut_items (serial, model_key, model_name, rarity, food_type) VALUES (?, ?, ?, ?, 'donut')").bind(item.serial, item.model_key, item.model_name, item.rarity).run();
   }
-  // Convert only unsold legacy stock; owned items stay exactly as they are.
-  for (let serial = 1; serial <= Math.min(10, TOTAL); serial++) {
-    const item = makeEdition(serial);
-    await db.prepare("UPDATE donut_items SET food_type = ?, model_key = ?, model_name = ?, rarity = ? WHERE serial = ? AND owner_id IS NULL AND model_name NOT LIKE '% · %'").bind(item.food_type, item.model_key, item.model_name, item.rarity, serial).run();
+  const mixed = await db.prepare("SELECT COUNT(*) AS count FROM donut_items WHERE owner_id IS NULL AND food_type != 'donut'").first();
+  if (Number(mixed?.count || 0)) {
+    for (let serial = 1; serial <= TOTAL; serial++) {
+      const item = makeEdition(serial);
+      await db.prepare("UPDATE donut_items SET food_type = 'donut', model_key = ?, model_name = ?, rarity = ? WHERE serial = ? AND owner_id IS NULL").bind(item.model_key, item.model_name, item.rarity, serial).run();
+    }
   }
 }
 async function state(db, id) {
@@ -47,7 +42,7 @@ async function state(db, id) {
     db.prepare("SELECT COUNT(*) AS remaining FROM donut_items WHERE owner_id IS NULL").first(),
     db.prepare("SELECT COUNT(*) AS total FROM donut_items").first()
   ]);
-  return { balance: Number(balance?.coins || 0), mine: mine.results || [], listings: listings.results || [], remaining: Number(supply?.remaining || 0), total: Number(total?.total || TOTAL) };
+  return { balance: Number(balance?.coins || 0), mine: (mine.results || []).map((item) => ({ ...item, bot_price: botPrice(item.model_key) })), listings: listings.results || [], remaining: Number(supply?.remaining || 0), total: Number(total?.total || TOTAL) };
 }
 export async function onRequestPost({ request, env }) {
   if (!env.DB) return json({ error: "database_not_configured" }, 503);
@@ -70,7 +65,18 @@ export async function onRequestPost({ request, env }) {
         await db.prepare("UPDATE donut_items SET owner_id = NULL, created_at = NULL WHERE serial = ? AND owner_id = ?").bind(slot.serial, id).run();
         return json({ error: "not_enough_coins" }, 409);
       }
-      return json({ ...(await state(db, id)), item: slot, food_type: slot.food_type, model_name: slot.model_name, serial: slot.serial });
+      return json({ ...(await state(db, id)), item: { ...slot, bot_price: botPrice(slot.model_key) }, food_type: "donut", model_name: slot.model_name, serial: slot.serial });
+    }
+    if (action === "sell") {
+      const serial = Number(auth.body.serial);
+      if (!Number.isSafeInteger(serial)) return json({ error: "invalid_item" }, 400);
+      const item = await db.prepare("SELECT model_key FROM donut_items WHERE serial = ? AND owner_id = ? AND listed = 0").bind(serial, id).first();
+      if (!item) return json({ error: "not_owner" }, 409);
+      const amount = botPrice(item.model_key);
+      const removed = await db.prepare("UPDATE donut_items SET owner_id = NULL, listed = 0, price = 0, created_at = NULL WHERE serial = ? AND owner_id = ? AND listed = 0").bind(serial, id).run();
+      if (!removed.meta?.changes) return json({ error: "not_owner" }, 409);
+      await db.prepare("UPDATE game_scores SET coins = coins + ?, updated_at = ? WHERE telegram_id = ?").bind(amount, Date.now(), id).run();
+      return json({ ...(await state(db, id)), sold_for: amount });
     }
     if (action === "list") {
       const serial = Number(auth.body.serial), price = Number(auth.body.price);
@@ -98,8 +104,7 @@ export async function onRequestPost({ request, env }) {
       }
       const sellerNet = Math.floor(Number(item.price) * 0.95);
       await db.prepare("UPDATE game_scores SET coins = coins + ?, updated_at = ? WHERE telegram_id = ?").bind(sellerNet, Date.now(), item.owner_id).run();
-      const result = await state(db, id);
-      return json({ ...result, seller_fee: Number(item.price) - sellerNet });
+      return json({ ...(await state(db, id)), seller_fee: Number(item.price) - sellerNet });
     }
     return json({ error: "unknown_action" }, 400);
   } catch (error) {
