@@ -10,7 +10,7 @@ export async function onRequestPost({ request, env }) {
     const auth = await authorizedUser(request, env);
     if (auth.error) return auth.error;
     const startParam = auth.verified.startParam || auth.body.startParam || "";
-    const result = await getPlayerAndReferrals(env, auth.userId, startParam);
+    const result = await getPlayerAndReferrals(env, auth.userId, startParam, auth.verified.user);
     result.botConfigured = bot.webhookReady;
     result.webhookReplaced = bot.webhookReplaced;
     return json(result);
